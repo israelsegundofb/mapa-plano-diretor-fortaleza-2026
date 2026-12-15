@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Mapa interativo com as 11 alterações de zoneamento propostas pelo PLC nº 0035/2026 no Plano Diretor de Fortaleza. Central de Dados O POVO+." />
+  <link rel="icon" href="data:," />
+  <title>Alterações no Plano Diretor de Fortaleza (PLC nº 0035/2026) — O POVO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://mt0.google.com" crossorigin />
+  <link rel="preconnect" href="https://mt1.google.com" crossorigin />
+  <link rel="dns-prefetch" href="https://mt2.google.com" />
+  <link rel="dns-prefetch" href="https://mt3.google.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --canvas: #EAE4D7;
+      --paper: #FAF7F0;
+      --inset: #F0EBE0;
+      --card: #FFFFFF;
+      --ink: #141413;
+      --ink-2: #45433E;
+      --muted: #6B6860;
+      --border: #DDD6C7;
+      --green: #0C703C;
+      --orange: #E87722;
+      --c-amb: #0C703C;
+      --c-soc: #9A3412;
+      --c-urb: #D97706;
+      --c-inc: #1D4ED8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto Condensed', Arial, sans-serif; }
+    svg[hidden] { display: none !important; }
+    html { background: var(--canvas); color: var(--ink); }
+    html.is-embedded { background: transparent; }
+    html:fullscreen, html.is-fullscreen { height: 100%; overflow: hidden; background: var(--paper); }
+    html:fullscreen body, html.is-fullscreen body {
+      position: fixed; inset: 0; width: 100%; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0;
+    }
+    body { padding: 20px 14px; }
+    html.is-embedded body { padding: 0; }
+
+    .shell {
+      max-width: 995px;
+      margin: 0 auto;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 28px rgba(20, 20, 19, 0.08);
+      container: embed / inline-size;
+    }
+    html.is-embedded .shell {
+      max-width: 100%;
+      border-left: 0; border-right: 0;
+      box-shadow: none;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .brand-logo {
+      height: 15px;
+      width: auto;
+      display: block;
+    }
+    .brand-sep {
+      width: 1px;
+      height: 13px;
+      background: var(--border);
+      display: inline-block;
+    }
+    .kicker {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--orange);
+      line-height: 1;
+    }
+    .title {
+      font-size: 26px;
+      line-height: 1.15;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      font-size: 14.5px;
+      color: var(--ink-2);
+      margin-top: 5px;
+      line-height: 1.35;
+      font-weight: 400;
+    }
+
+    .fs-btn {
+      flex-shrink: 0;
+      width: 40px; height: 40px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .fs-btn:hover { background: var(--inset); border-color: var(--ink-2); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 20px;
+      background: var(--inset);
+      border-bottom: 1px solid var(--border);
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill {
+      border: 1px solid #D3CCBD;
+      background: var(--card);
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      outline: none;
+    }
+    .pill:hover { border-color: var(--green); color: var(--ink); }
+    .pill:focus-visible { box-shadow: 0 0 0 2px rgba(12, 112, 60, 0.35); }
+    .pill.active {
+      background: var(--green);
+      border-color: var(--green);
+      color: #fff;
+      font-weight: 700;
+    }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0;
+    }
+    .pill.active .dot { box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9); }
+
+    .map-stage {
+      position: relative;
+      width: 100%;
+    }
+    .base-toggle {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 450;
+      display: inline-flex;
+      border: 1px solid rgba(20, 20, 19, 0.22);
+      border-radius: 6px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+      flex-shrink: 0;
+    }
+    .base-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .base-btn + .base-btn { border-left: 1px solid #D3CCBD; }
+    .base-btn.active {
+      background: var(--green);
+      color: #fff;
+    }
+
+    #map {
+      width: 100%;
+      height: 520px;
+      background: #e5e7eb;
+    }
+    .leaflet-popup-pane { z-index: 1001 !important; }
+    .leaflet-container { font-family: 'Roboto Condensed', Arial, sans-serif !important; }
+
+    /* Botão discreto de centralizar abaixo do + / - do Leaflet */
+    .leaflet-reset-btn {
+      width: 30px;
+      height: 30px;
+      line-height: 30px;
+      background: #fff;
+      color: var(--ink);
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .leaflet-reset-btn:hover { background: #f4f4f4; }
+
+    /* Marcador pulsante de alto destaque */
+    .pulse-pin-wrap {
+      background: transparent;
+      border: 0;
+      outline: none !important;
+    }
+    .pulse-pin-wrap:focus {
+      outline: none !important;
+    }
+    .pulse-pin-wrap:focus-visible .pulse-core {
+      box-shadow: 0 0 0 3px rgba(12, 112, 60, 0.5), 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .leaflet-interactive:focus {
+      outline: none !important;
+    }
+    .pulse-pin {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      contain: layout style;
+    }
+    .pulse-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--pin-color, #0C703C);
+      opacity: 0.55;
+      will-change: transform, opacity;
+      transform: translate3d(0, 0, 0) scale(0.55);
+      animation: pinPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      pointer-events: none;
+    }
+    .pulse-core {
+      position: relative;
+      z-index: 2;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--pin-color, #0C703C);
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+      transform: translate3d(0, 0, 0);
+      will-change: transform;
+      transition: transform 0.16s ease;
+    }
+    .pulse-pin:hover .pulse-core {
+      transform: translate3d(0, 0, 0) scale(1.25);
+    }
+    @keyframes pinPulse {
+      0%   { transform: translate3d(0, 0, 0) scale(0.55); opacity: 0.78; }
+      70%  { transform: translate3d(0, 0, 0) scale(1.65); opacity: 0; }
+      100% { transform: translate3d(0, 0, 0) scale(1.65); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-ring { animation: none; opacity: 0.25; transform: scale(1.2); }
+      .pulse-core { transition: none; }
+    }
+
+    /* Tooltip rápido no hover (PC) */
+    .portal-tip {
+      background: rgba(20, 20, 19, 0.92);
+      color: #fff;
+      border: 0;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-family: 'Roboto Condensed', Arial, sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.28);
+    }
+    .portal-tip::before { display: none; }
+
+    /* Popup limpo e direto */
+    .popup-simple {
+      font-family: 'Roboto Condensed', Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.35;
+      min-width: 215px;
+      color: var(--ink);
+    }
+    .popup-simple .p-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 3px;
+      color: #fff;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+    .popup-simple h3 {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: 5px;
+    }
+    .popup-simple .p-change {
+      background: var(--inset);
+      border-left: 3.5px solid var(--green);
+      padding: 6px 9px;
+      margin: 6px 0;
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: 0.01em;
+    }
+    .popup-simple .p-loc {
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.35;
+    }
+
+    html:fullscreen #map, html.is-fullscreen #map {
+      height: calc(100dvh - 185px);
+      min-height: 420px;
+    }
+
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 12px;
+      padding: 11px 20px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      background: var(--paper);
+    }
+    .footer strong { color: var(--ink-2); font-weight: 700; }
+
+    @container embed (max-width: 640px) {
+      .header { padding: 11px 12px 9px; gap: 8px; }
+      .brand-bar { gap: 6px; margin-bottom: 5px; }
+      .brand-sep { display: none; }
+      .brand-logo { height: 12px; }
+      .kicker { font-size: 10.5px; }
+      .title { font-size: 18px; line-height: 1.15; }
+      .subtitle { font-size: 12.5px; margin-top: 3px; }
+      .fs-btn { width: 34px; height: 34px; }
+      .toolbar { padding: 8px 12px; gap: 6px; }
+      .filters { width: 100%; gap: 5px; }
+      .pill { font-size: 12px; padding: 5px 9px; gap: 5px; }
+      .dot { width: 7px; height: 7px; }
+      .popup-simple { min-width: 175px; font-size: 13px; }
+      .popup-simple h3 { font-size: 15.5px; }
+      .leaflet-popup-content { margin: 10px 26px 10px 12px !important; max-width: 215px !important; }
+      #map { height: calc(100dvh - 145px); min-height: 460px; }
+      .footer { padding: 9px 12px; font-size: 11.5px; gap: 2px; flex-direction: column; align-items: flex-start; }
+    }
+    @media (max-width: 640px) {
+      body { padding: 0; }
+      .shell { border-left: 0; border-right: 0; border-top: 0; box-shadow: none; }
+    }
+    @media (pointer: coarse) {
+      .base-btn, .fs-btn { min-height: 36px; min-width: 36px; }
+      .pill { min-height: 34px; }
+      .pulse-pin { width: 36px; height: 36px; }
+      .pulse-core { width: 15px; height: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell" id="embed-root">
+    <header class="header">
+      <div>
+        <div class="brand-bar">
+          <img class="brand-logo" src="data:image/png;base64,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" alt="Central de Dados O POVO+" />
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="kicker">PLANO DIRETOR DE FORTALEZA • PLC Nº 0035/2026</span>
+        </div>
+        <h1 class="title">Onde ficam as novas mudanças de zoneamento propostas pela Prefeitura</h1>
+        <p class="subtitle">Clique nos pontos pulsantes no mapa para ver qual zona era e qual zona passa a valer em cada local.</p>
+      </div>
+      <button class="fs-btn" id="fs-btn" type="button" title="Tela cheia" aria-label="Alternar tela cheia">
+        <svg id="ic-enter" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
+        </svg>
+        <svg id="ic-exit" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" hidden>
+          <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="toolbar">
+      <div class="filters" id="filter-bar">
+        <button class="pill active" data-cat="ALL">Todas (11)</button>
+        <button class="pill" data-cat="Ambiental"><span class="dot" style="background:var(--c-amb)"></span>Exclusão ZPA 1 (4)</button>
+        <button class="pill" data-cat="Social"><span class="dot" style="background:var(--c-soc)"></span>Exclusão ZEIS 3 (5)</button>
+        <button class="pill" data-cat="Urbanístico"><span class="dot" style="background:var(--c-urb)"></span>Correção ZCO 7 (1)</button>
+        <button class="pill" data-cat="Inclusão Social"><span class="dot" style="background:var(--c-inc)"></span>Nova ZEIS 1 (1)</button>
+      </div>
+    </div>
+
+    <div class="map-stage">
+      <div class="base-toggle" role="group" aria-label="Tipo de mapa">
+        <button class="base-btn active" id="btn-road" type="button">Mapa</button>
+        <button class="base-btn" id="btn-sat" type="button">Satélite</button>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <footer class="footer">
+      <span>Fonte: PLC nº 0035/2026 — Prefeitura de Fortaleza</span>
+      <span>Desenvolvido por <strong>Ayuri Reis</strong> • Central de Dados O POVO+</span>
+    </footer>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const isEmbedded = params.get('embed') === '1' || window.self !== window.top;
+    if (isEmbedded) {
+      document.documentElement.classList.add('is-embedded');
+    }
+
+    const DATA = {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.504697, -3.809279], [-38.504581, -3.809231], [-38.504388, -3.809205], [-38.50377, -3.809246], [-38.50348, -3.809247], [-38.50332, -3.809265], [-38.50309, -3.809227], [-38.502653, -3.809215], [-38.502491, -3.809228], [-38.502425, -3.809302], [-38.502374, -3.809306], [-38.502268, -3.809272], [-38.502249, -3.809267], [-38.502227, -3.809261], [-38.502171, -3.809253], [-38.502147, -3.809253], [-38.502118, -3.809253], [-38.502087, -3.809256], [-38.50209, -3.8093], [-38.501985, -3.809277], [-38.50196, -3.809285], [-38.50194, -3.809291], [-38.501873, -3.809317], [-38.501869, -3.809317], [-38.501738, -3.80932], [-38.501682, -3.809327], [-38.501664, -3.809331], [-38.501638, -3.809339], [-38.501626, -3.809343], [-38.501586, -3.80936], [-38.50155, -3.80938], [-38.501462, -3.809434], [-38.501421, -3.809443], [-38.501343, -3.809474], [-38.501278, -3.809528], [-38.501233, -3.8096], [-38.501212, -3.809682], [-38.501217, -3.809767], [-38.501248, -3.809846], [-38.501302, -3.809911], [-38.501373, -3.809957], [-38.501455, -3.809978], [-38.50154, -3.809973], [-38.501613, -3.809956], [-38.501635, -3.80995], [-38.501666, -3.809938], [-38.50168, -3.809932], [-38.501714, -3.809915], [-38.501802, -3.809862], [-38.501885, -3.80986], [-38.501931, -3.809857], [-38.501961, -3.809854], [-38.501988, -3.809849], [-38.502037, -3.809835], [-38.502123, -3.809802], [-38.502134, -3.809799], [-38.502216, -3.809826], [-38.502237, -3.809832], [-38.502272, -3.80984], [-38.502318, -3.809847], [-38.502359, -3.809849], [-38.502399, -3.809849], [-38.502568, -3.809835], [-38.502592, -3.809831], [-38.502804, -3.809794], [-38.502829, -3.809804], [-38.50287, -3.809816], [-38.502883, -3.809818], [-38.502934, -3.809824], [-38.502956, -3.809824], [-38.503035, -3.809813], [-38.503111, -3.809791], [-38.503127, -3.809789], [-38.503186, -3.809801], [-38.503308, -3.809808], [-38.503517, -3.809789], [-38.503797, -3.809789], [-38.50406, -3.80975], [-38.504278, -3.809739], [-38.504425, -3.809757], [-38.504452, -3.809766], [-38.504526, -3.809792], [-38.50467, -3.809841], [-38.504812, -3.80991], [-38.504874, -3.809937], [-38.504697, -3.809279]]]}, "properties": {"origem": "Art. 1", "id": "I", "categoria": "Ambiental", "o_que_era": "ZPA 1", "o_que_virou": "ZOQ 2", "bairro": "Cajazeiras", "localizacao": "Faixa junto à curva da BR-116 e Rua Sérgio Saraiva de Sousa"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.574848, -3.820024], [-38.574833, -3.820029], [-38.574839, -3.820047], [-38.574549, -3.820144], [-38.574573, -3.820213], [-38.574462, -3.820258], [-38.574518, -3.820428], [-38.574747, -3.820467], [-38.574867, -3.820842], [-38.57482, -3.820857], [-38.574849, -3.820953], [-38.574974, -3.821202], [-38.574952, -3.821234], [-38.574954, -3.821311], [-38.574977, -3.821343], [-38.575171, -3.821295], [-38.575198, -3.821335], [-38.575229, -3.821363], [-38.575315, -3.821449], [-38.576378, -3.821075], [-38.576376, -3.821073], [-38.576376, -3.821073], [-38.57636, -3.821057], [-38.576358, -3.821055], [-38.576342, -3.821041], [-38.57634, -3.821039], [-38.576314, -3.821021], [-38.57631, -3.821019], [-38.576282, -3.821004], [-38.576279, -3.821003], [-38.576256, -3.820993], [-38.576252, -3.820992], [-38.576226, -3.820984], [-38.576221, -3.820983], [-38.576199, -3.820978], [-38.576193, -3.820977], [-38.576183, -3.820976], [-38.576174, -3.820975], [-38.576165, -3.820974], [-38.576155, -3.820973], [-38.576142, -3.820972], [-38.576136, -3.820972], [-38.576118, -3.820972], [-38.57611, -3.820972], [-38.57609, -3.820974], [-38.576085, -3.820974], [-38.576067, -3.820977], [-38.576062, -3.820978], [-38.576051, -3.82098], [-38.576035, -3.820983], [-38.576034, -3.820983], [-38.576018, -3.820987], [-38.576017, -3.820987], [-38.576007, -3.820989], [-38.576006, -3.82099], [-38.575992, -3.820993], [-38.57599, -3.820993], [-38.575972, -3.820998], [-38.57597, -3.820998], [-38.575946, -3.821004], [-38.575944, -3.821005], [-38.57593, -3.821008], [-38.575929, -3.821009], [-38.575913, -3.821013], [-38.575911, -3.821013], [-38.575903, -3.821015], [-38.575902, -3.821016], [-38.57588, -3.821021], [-38.575877, -3.821022], [-38.575856, -3.821028], [-38.575852, -3.821029], [-38.575838, -3.821034], [-38.575832, -3.821036], [-38.575817, -3.82104], [-38.575809, -3.821043], [-38.575795, -3.821048], [-38.575789, -3.82105], [-38.575786, -3.821052], [-38.575775, -3.821035], [-38.575712, -3.820928], [-38.575564, -3.8208], [-38.575531, -3.820759], [-38.575501, -3.820739], [-38.575432, -3.820707], [-38.575381, -3.82068], [-38.575333, -3.82065], [-38.575283, -3.820617], [-38.575239, -3.820586], [-38.575192, -3.820557], [-38.57515, -3.820516], [-38.575114, -3.820472], [-38.575073, -3.820433], [-38.575033, -3.820395], [-38.574993, -3.820356], [-38.57498, -3.820328], [-38.57497, -3.820303], [-38.574945, -3.820255], [-38.574919, -3.820205], [-38.574895, -3.820153], [-38.57487, -3.820101], [-38.574854, -3.820048], [-38.574848, -3.820024]]]}, "properties": {"origem": "Art. 1", "id": "II", "categoria": "Ambiental", "o_que_era": "ZPA 1", "o_que_virou": "ZUS 2", "bairro": "Mondubim (Sítio Córrego)", "localizacao": "Margem oeste do Açude Osmani Machado, altura da Rua Gen. Cordeiro Neto"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.561901, -3.807549], [-38.562729, -3.808673], [-38.562997, -3.808475], [-38.562839, -3.808076], [-38.562792, -3.808095], [-38.562789, -3.808091], [-38.56277, -3.80806], [-38.56275, -3.808035], [-38.56273, -3.80801], [-38.562668, -3.807945], [-38.562663, -3.80794], [-38.562658, -3.807933], [-38.562626, -3.807879], [-38.562601, -3.807843], [-38.562592, -3.807832], [-38.562567, -3.807803], [-38.562566, -3.807801], [-38.562559, -3.807794], [-38.562554, -3.807786], [-38.562522, -3.807735], [-38.562521, -3.807734], [-38.562482, -3.807672], [-38.562481, -3.80767], [-38.562479, -3.807664], [-38.562464, -3.80763], [-38.56245, -3.807601], [-38.562443, -3.807589], [-38.562431, -3.807553], [-38.562425, -3.80754], [-38.562416, -3.807522], [-38.562411, -3.807512], [-38.562393, -3.807484], [-38.562369, -3.80745], [-38.562361, -3.807439], [-38.562345, -3.807419], [-38.562334, -3.807406], [-38.562323, -3.807394], [-38.562305, -3.807376], [-38.562302, -3.807371], [-38.562287, -3.807346], [-38.56228, -3.807337], [-38.56224, -3.807291], [-38.562239, -3.80729], [-38.562235, -3.807281], [-38.562232, -3.807276], [-38.562215, -3.807242], [-38.562196, -3.807191], [-38.562143, -3.807125], [-38.562072, -3.807078], [-38.561991, -3.807056], [-38.561906, -3.80706], [-38.561827, -3.80709], [-38.561761, -3.807143], [-38.561715, -3.807214], [-38.5617, -3.807271], [-38.561901, -3.807549]]]}, "properties": {"origem": "Art. 1", "id": "III", "categoria": "Ambiental", "o_que_era": "ZPA 1", "o_que_virou": "ZCE 2", "bairro": "Mondubim", "localizacao": "Rua Pérola com Rua Francisco Vasconcelos (próx. Av. Benjamim Brasil)"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.533302, -3.796866], [-38.533645, -3.797328], [-38.534192, -3.796909], [-38.533981, -3.796968], [-38.533853, -3.796951], [-38.533686, -3.796955], [-38.53348, -3.796877], [-38.533342, -3.796874], [-38.533302, -3.796866]]]}, "properties": {"origem": "Art. 1", "id": "IV", "categoria": "Ambiental", "o_que_era": "ZPA 1", "o_que_virou": "ZCE 2", "bairro": "Itaperi (divisa Passaré)", "localizacao": "Final da Rua Paisagística do Riacho Martinho, fundos do Pátio Passaré"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.536911, -3.761094], [-38.53641, -3.761249], [-38.536238, -3.761302], [-38.535778, -3.761445], [-38.53573, -3.761461], [-38.535896, -3.762012], [-38.535946, -3.761996], [-38.537082, -3.761643], [-38.537106, -3.761596], [-38.536957, -3.761117], [-38.536911, -3.761094]]]}, "properties": {"origem": "Art. 2", "id": "I", "categoria": "Social", "o_que_era": "ZIS 3 / ZEIS 3", "o_que_virou": "ZIN 2", "bairro": "Parreão (divisa Vila União)", "localizacao": "Quarteirão entre Av. Luciano Carneiro, Rua Pe. Ambrósio Machado e Rua Prof. Vicente Silveira"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.503274, -3.78674], [-38.502487, -3.786977], [-38.502562, -3.787252], [-38.50245, -3.787285], [-38.502526, -3.787562], [-38.503433, -3.78732], [-38.503274, -3.78674]]]}, "properties": {"origem": "Art. 2", "id": "II", "categoria": "Social", "o_que_era": "ZIS 3 / ZEIS 3", "o_que_virou": "ZCE 2", "bairro": "Jardim das Oliveiras", "localizacao": "Esquina da Av. José Leon com Av. Rogaciano Leite"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.512046, -3.829155], [-38.511308, -3.829449], [-38.51161, -3.830005], [-38.512029, -3.829838], [-38.511878, -3.829535], [-38.512157, -3.829356], [-38.512046, -3.829155]]]}, "properties": {"origem": "Art. 2", "id": "III", "categoria": "Social", "o_que_era": "ZIS 3 / ZEIS 3", "o_que_virou": "ZCE 2", "bairro": "Jangurussu (divisa Barroso)", "localizacao": "Av. Pres. Costa e Silva (Perimetral) entre Rua Rita Arruda e Rua Paulinha de Arruda"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.559748, -3.775244], [-38.560625, -3.775962], [-38.560683, -3.775897], [-38.561289, -3.775141], [-38.561004, -3.775167], [-38.559884, -3.775201], [-38.559748, -3.775244]]]}, "properties": {"origem": "Art. 2", "id": "IV", "categoria": "Social", "o_que_era": "ZIS 3 / ZEIS 3", "o_que_virou": "ZCE 2", "bairro": "Parangaba", "localizacao": "Av. Germano Franck, terreno ao lado do Shopping Parangaba"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.497079, -3.842279], [-38.496322, -3.842348], [-38.496414, -3.842743], [-38.496088, -3.84282], [-38.496121, -3.843021], [-38.496448, -3.842944], [-38.496507, -3.843303], [-38.496674, -3.843266], [-38.497045, -3.843177], [-38.497224, -3.843153], [-38.497079, -3.842279]]]}, "properties": {"origem": "Art. 2", "id": "V", "categoria": "Social", "o_que_era": "ZIS 3 / ZEIS 3", "o_que_virou": "ZCE 2", "bairro": "Parque Santa Maria (antigo Ancuri)", "localizacao": "Rua Doca Sales (nº 190 a 380), fundos para Estrada do Ancuri"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.58025, -3.807719], [-38.580245, -3.807719], [-38.580079, -3.807837], [-38.579805, -3.808025], [-38.579539, -3.808215], [-38.579288, -3.80839], [-38.579278, -3.808374], [-38.578788, -3.808719], [-38.578795, -3.808737], [-38.578797, -3.808744], [-38.579428, -3.809415], [-38.579573, -3.809569], [-38.57986, -3.809882], [-38.580101, -3.81014], [-38.580177, -3.810116], [-38.580236, -3.810099], [-38.580917, -3.809908], [-38.580924, -3.809903], [-38.58093, -3.809896], [-38.580935, -3.809888], [-38.580938, -3.809879], [-38.580941, -3.809871], [-38.580991, -3.809714], [-38.580938, -3.809568], [-38.580946, -3.809562], [-38.580935, -3.809522], [-38.580909, -3.809416], [-38.580847, -3.80917], [-38.580826, -3.809097], [-38.580797, -3.808991], [-38.580794, -3.808979], [-38.580767, -3.808917], [-38.580676, -3.808694], [-38.580625, -3.808573], [-38.580553, -3.808407], [-38.580546, -3.80839], [-38.580545, -3.808376], [-38.580619, -3.808334], [-38.580258, -3.807724], [-38.580254, -3.807721], [-38.58025, -3.807719]]]}, "properties": {"origem": "Art. 3", "id": "I", "categoria": "Urbanístico", "o_que_era": "ZCO 7", "o_que_virou": "ZOE 1", "bairro": "Novo Mondubim (divisa Vila Manoel Sátiro)", "localizacao": "Rua Alfredo Mamede, entre a linha do metrô (Estação Mondubim) e a Av. Waldir Diogo"}}, {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-38.46239, -3.834646], [-38.460835, -3.833749], [-38.460422, -3.834497], [-38.460425, -3.834609], [-38.461916, -3.835476], [-38.46239, -3.834646]]]}, "properties": {"origem": "Art. 4", "id": "I", "categoria": "Inclusão Social", "o_que_era": "ZOE 2", "o_que_virou": "ZIS 1 / ZEIS 1", "bairro": "Lagoa Redonda", "localizacao": "Quarteirão entre Rua Washington de Morais, Rua Maria Pinheiro Campelo, Rua Nelson Coelho e Tv. Torino"}}]};
+
+    const COLORS = {
+      'Ambiental': '#0C703C',
+      'Social': '#9A3412',
+      'Urbanístico': '#D97706',
+      'Inclusão Social': '#1D4ED8'
+    };
+
+    const map = L.map('map', {
+      preferCanvas: true,
+      scrollWheelZoom: !isEmbedded,
+      minZoom: 10,
+      maxZoom: 22,
+      zoomSnap: 1,
+      wheelDebounceTime: 20,
+      wheelPxPerZoomLevel: 80,
+      inertia: true,
+      inertiaDeceleration: 3000
+    }).setView([-3.798, -38.525], 12);
+
+    // Em modo embed (?embed=1), evita travar a rolagem da matéria:
+    // o zoom no scroll ativa ao clicar no mapa e pausa ao sair com o mouse
+    if (isEmbedded) {
+      map.on('click', () => map.scrollWheelZoom.enable());
+      map.on('mouseout', () => {
+        if (!document.fullscreenElement) map.scrollWheelZoom.disable();
+      });
+    }
+
+    const roadLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      subdomains: ['0', '1', '2', '3'], maxNativeZoom: 20, maxZoom: 22, keepBuffer: 4, updateWhenIdle: false, attribution: '&copy; Google'
+    }).addTo(map);
+    const satLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      subdomains: ['0', '1', '2', '3'], maxNativeZoom: 20, maxZoom: 22, keepBuffer: 4, updateWhenIdle: false, attribution: '&copy; Google'
+    });
+
+    // Controle discreto de reset de visão logo abaixo do + / -
+    let geoLayer = null;
+    let pinsGroup = L.layerGroup().addTo(map);
+    const hasHoverPointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    function closeAllTooltips() {
+      pinsGroup.eachLayer(p => { if (p.closeTooltip) p.closeTooltip(); });
+    }
+    map.on('popupopen', closeAllTooltips);
+
+    const ResetControl = L.Control.extend({
+      options: { position: 'topleft' },
+      onAdd: function() {
+        const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+        const link = L.DomUtil.create('a', 'leaflet-reset-btn', container);
+        link.href = '#';
+        link.title = 'Centralizar mapa';
+        link.setAttribute('aria-label', 'Centralizar mapa');
+        link.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+        L.DomEvent.disableClickPropagation(container);
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (geoLayer && geoLayer.getBounds().isValid()) {
+            map.fitBounds(geoLayer.getBounds(), { padding: [36, 36], maxZoom: 16 });
+          }
+        });
+        return container;
+      }
+    });
+    map.addControl(new ResetControl());
+
+    function makePulseIcon(color) {
+      return L.divIcon({
+        className: 'pulse-pin-wrap',
+        html: `<div class="pulse-pin" style="--pin-color:${color}"><span class="pulse-ring"></span><span class="pulse-core"></span></div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+    }
+
+    function renderFilter(cat) {
+      if (geoLayer) map.removeLayer(geoLayer);
+      pinsGroup.clearLayers();
+
+      const filtered = {
+        type: 'FeatureCollection',
+        features: cat === 'ALL' ? DATA.features : DATA.features.filter(f => f.properties.categoria === cat)
+      };
+
+      geoLayer = L.geoJSON(filtered, {
+        style: f => {
+          const c = COLORS[f.properties.categoria] || '#0C703C';
+          return { color: c, weight: 3, fillColor: c, fillOpacity: 0.50 };
+        },
+        onEachFeature: (f, layer) => {
+          const p = f.properties;
+          const c = COLORS[p.categoria] || '#0C703C';
+          const popupHtml = `<div class="popup-simple">
+            <span class="p-tag" style="background:${c}">${p.origem} • Inciso ${p.id}</span>
+            <h3>${p.bairro}</h3>
+            <div class="p-change" style="border-left-color:${c}">${p.o_que_era} &rarr; ${p.o_que_virou}</div>
+            <div class="p-loc">${p.localizacao}</div>
+          </div>`;
+
+          layer.bindPopup(popupHtml, {
+            maxWidth: window.innerWidth <= 560 ? 225 : 280,
+            autoPanPaddingTopLeft: [48, 14],
+            autoPanPaddingBottomRight: [14, 14]
+          });
+
+          const center = layer.getBounds().getCenter();
+          const pin = L.marker(center, { icon: makePulseIcon(c), zIndexOffset: 500 });
+          if (hasHoverPointer) {
+            pin.bindTooltip(`${p.bairro}: ${p.o_que_era} → ${p.o_que_virou}`, {
+              direction: 'top',
+              offset: [0, -12],
+              className: 'portal-tip'
+            });
+          }
+          pin.on('click', () => {
+            closeAllTooltips();
+            map.fitBounds(layer.getBounds(), { maxZoom: 18, padding: [44, 44] });
+            layer.openPopup();
+          });
+          pinsGroup.addLayer(pin);
+        }
+      }).addTo(map);
+
+      if (filtered.features.length > 0) {
+        const pad = window.innerWidth <= 640 ? [48, 36] : [36, 36];
+        map.fitBounds(geoLayer.getBounds(), { paddingTopLeft: pad, paddingBottomRight: [24, 24], maxZoom: 16 });
+      }
+    }
+
+    renderFilter('ALL');
+
+    document.querySelectorAll('#filter-bar .pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#filter-bar .pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderFilter(btn.dataset.cat);
+      });
+    });
+
+    const btnRoad = document.getElementById('btn-road');
+    const btnSat = document.getElementById('btn-sat');
+    btnRoad.addEventListener('click', () => {
+      if (!map.hasLayer(roadLayer)) { map.removeLayer(satLayer); roadLayer.addTo(map); }
+      btnRoad.classList.add('active'); btnSat.classList.remove('active');
+    });
+    btnSat.addEventListener('click', () => {
+      if (!map.hasLayer(satLayer)) { map.removeLayer(roadLayer); satLayer.addTo(map); }
+      btnSat.classList.add('active'); btnRoad.classList.remove('active');
+    });
+
+    // Tela cheia (com fallback para nova aba em iframes bloqueados)
+    const fsBtn = document.getElementById('fs-btn');
+    const icEnter = document.getElementById('ic-enter');
+    const icExit = document.getElementById('ic-exit');
+    function syncFs() {
+      const isFs = !!document.fullscreenElement;
+      document.documentElement.classList.toggle('is-fullscreen', isFs);
+      icEnter.hidden = isFs;
+      icExit.hidden = !isFs;
+      if (isFs) map.scrollWheelZoom.enable();
+      else if (isEmbedded) map.scrollWheelZoom.disable();
+      requestAnimationFrame(() => map.invalidateSize());
+    }
+    document.addEventListener('fullscreenchange', syncFs);
+    fsBtn.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (e) {
+        window.open(window.location.href.split('?')[0], '_blank', 'noopener');
+      }
+    });
+
+    // Redimensionamento suave (rotação de tela / resize) sem perda de frames
+    let resizeRaf = 0;
+    window.addEventListener('resize', () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => map.invalidateSize());
+    }, { passive: true });
+
+    // ResizeObserver -> postMessage para iframe responsivo (throttled via rAF)
+    if (window.ResizeObserver && window.parent !== window) {
+      let postRaf = 0;
+      const ro = new ResizeObserver(() => {
+        if (postRaf) cancelAnimationFrame(postRaf);
+        postRaf = requestAnimationFrame(() => {
+          const h = document.getElementById('embed-root').offsetHeight;
+          window.parent.postMessage({ type: 'opovo-embed-height', height: h }, '*');
+        });
+      });
+      ro.observe(document.getElementById('embed-root'));
+    }
+  </script>
+</body>
+</html>
