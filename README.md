@@ -5,3 +5,12 @@ Visualização interativa para o portal **O POVO** mostrando os 11 terrenos com 
 - **URL publicada:** https://ayurireiscentraldedados.github.io/mapa-plano-diretor-fortaleza-2026/
 - **URL para embed:** https://ayurireiscentraldedados.github.io/mapa-plano-diretor-fortaleza-2026/?embed=1
 - **Desenvolvimento:** Ayuri Reis • Central de Dados O POVO+
+
+## Lagoa do Colosso — PLO 531/2026
+O projeto original prevê a desafetação de 14.627,48 m² e autoriza permuta. É uma matéria distinta das reclassificações do PLC 35. O SAPL registrava aguardo de sanção em 18/12/2026.
+
+A área aparece em azul na planta oficial abaixo. Esta é uma reprodução do Anexo I, não uma sobreposição georreferenciada no mapa interativo.
+
+![Planta da área a desafetar no Colosso, Anexo I do PLO 531/2026](colosso-anexo-I-plo531.png)
+
+Fonte: [PLO 531/2026, texto original e Anexo I, p. 23 — Prefeitura de Fortaleza / SAPL](https://sapl.fortaleza.ce.leg.br/media/sapl/public/materialegislativa/2026/131598/pl05312026.pdf).
